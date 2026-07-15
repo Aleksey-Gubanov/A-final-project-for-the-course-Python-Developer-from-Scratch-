@@ -1,0 +1,33 @@
+# Секретные токены и пароли
+.env
+
+# Виртуальное окружение Python
+.venv/
+venv/
+
+# Python кэш
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Настройки IDE
+.idea/
+.gigaide/
+*.iml
+.vscode/
+*.swp
+
+# Операционная система
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Логи
+*.log
+
+# База данных (если локальная)
+*.db
+*.sqlite
+*.sqlite3
