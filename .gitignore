@@ -1,25 +1,30 @@
-# Секретные токены и пароли
+# Секретные данные
 .env
 
-# Виртуальное окружение Python
+# Виртуальное окружение
 .venv/
 venv/
+env/
 
 # Python кэш
 __pycache__/
+*.py[cod]
+*$py.class
 *.pyc
 *.pyo
 *.pyd
 .Python
 
-# Настройки IDE
+# IDE настройки
 .idea/
 .gigaide/
-*.iml
 .vscode/
+*.iml
 *.swp
+*.swo
+*~
 
-# Операционная система
+# ОС файлы
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -27,7 +32,6 @@ desktop.ini
 # Логи
 *.log
 
-# База данных (если локальная)
-*.db
-*.sqlite
-*.sqlite3
+# Временные файлы
+*.tmp
+*.temp

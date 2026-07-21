@@ -31,8 +31,7 @@ from db_queries import (
     remove_from_blacklist,
     clear_favorites,
     clear_blacklist,
-    Session
-)
+    )
 
 class Bot:
     """Класс бота для работы с ВКонтакте"""
@@ -163,7 +162,7 @@ class Bot:
             self.send_message(user_id, "👤 Выберите возрастной диапазон:", keyboard=get_age_input_keyboard())
             return
 
-        if text in ['👩 ищу женщину', '👨 ищу мужчину']:
+        if 'ищу женщину' in text or 'ищу мужчину' in text:
             self.handle_gender_selection(user_id, text)
             return
         if text in ['18-25 лет', '25-35 лет', '35-45 лет', '45-60 лет']:
@@ -220,9 +219,11 @@ class Bot:
         self.send_message(user_id, f"✅ Город: {city}\n\n👤 Кого вы хотите найти?", keyboard=get_gender_search_keyboard())
 
     def handle_gender_selection(self, user_id, text):
-        if text == '👩 ищу женщину':
+        """Обработка выбора пола для поиска"""
+        # Используем 'in' для надежной проверки, игнорируя эмодзи
+        if 'женщину' in text:
             search_gender, gender_text = 1, 'женщину'
-        elif text == ' ищу мужчину':
+        elif 'мужчину' in text:
             search_gender, gender_text = 2, 'мужчину'
         else:
             return
@@ -230,7 +231,7 @@ class Bot:
         state_data = self.get_user_state(user_id)
         city = state_data['data'].get('city')
         if not city:
-            self.send_message(user_id, " Сначала укажите город!", keyboard=get_start_keyboard())
+            self.send_message(user_id, "❌ Сначала укажите город!", keyboard=get_start_keyboard())
             return
 
         state_data['data']['search_gender'] = search_gender

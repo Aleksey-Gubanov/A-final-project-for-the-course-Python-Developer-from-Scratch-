@@ -1,93 +1,81 @@
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, ForeignKey, JSON
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship, sessionmaker
+"""
+Модуль с ORM-моделями базы данных Digital_flirt
+Единая таблица users для пользователей бота и кандидатов
+"""
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, Text, DateTime, ForeignKey
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+from config import DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
 from datetime import datetime
-from config import DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
 
-# Создаем подключение к базе данных
+# Подключение к базе данных
 DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-
 engine = create_engine(DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
 
 
-# Модель таблицы users
 class User(Base):
-    __tablename__ = "users"
+    """Единая таблица для всех людей: и пользователей бота, и кандидатов"""
+    __tablename__ = 'users'
 
-    id = Column(Integer, primary_key=True, index=True)
-    vk_id = Column(Integer, unique=True, nullable=False, index=True)
-    first_name = Column(String, nullable=False)
-    last_name = Column(String, nullable=False)
-    city = Column(String)
+    # vk_id теперь является Первичным Ключом (Primary Key)
+    vk_id = Column(Integer, primary_key=True)
+    first_name = Column(String(100), nullable=False)
+    last_name = Column(String(100), nullable=False)
+    city = Column(String(100))
     age = Column(Integer)
     gender = Column(Integer)
+    profile_link = Column(String(255))
+    top_photos = Column(Text)  # JSON строка с фото
+
+    # Флаг: True, если этот человек писал боту (реальный пользователь)
+    is_bot_user = Column(Boolean, default=False)
     last_activity = Column(DateTime, default=datetime.utcnow)
 
-    # Связи с другими таблицами
-    favorites = relationship("Favorite", back_populates="user")
-    blacklist = relationship("Blacklist", back_populates="user")
+    # Связи для избранного
+    favorites_sent = relationship("Favorite", foreign_keys="Favorite.user_vk_id", back_populates="user")
+    favorites_received = relationship("Favorite", foreign_keys="Favorite.candidate_vk_id", back_populates="candidate")
+
+    # Связи для черного списка
+    blacklist_sent = relationship("Blacklist", foreign_keys="Blacklist.user_vk_id", back_populates="user")
+    blacklist_received = relationship("Blacklist", foreign_keys="Blacklist.candidate_vk_id", back_populates="candidate")
 
 
-# Модель таблицы candidates
-class Candidate(Base):
-    __tablename__ = "candidates"
-
-    id = Column(Integer, primary_key=True, index=True)
-    vk_id = Column(Integer, unique=True, nullable=False, index=True)
-    first_name = Column(String, nullable=False)
-    last_name = Column(String, nullable=False)
-    city = Column(String)
-    age = Column(Integer)
-    gender = Column(Integer)
-    profile_link = Column(String)
-    top_photos = Column(JSON)  # Храним JSON с топ-3 фото
-
-    # Связи с другими таблицами
-    favorites = relationship("Favorite", back_populates="candidate")
-    blacklist = relationship("Blacklist", back_populates="candidate")
-
-
-# Модель таблицы favorites
 class Favorite(Base):
-    __tablename__ = "favorites"
+    """Таблица избранных"""
+    __tablename__ = 'favorites'
 
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    candidate_id = Column(Integer, ForeignKey("candidates.id"), nullable=False)
-    added_at = Column(DateTime, default=datetime.utcnow)
+    id = Column(Integer, primary_key=True)
+    user_vk_id = Column(Integer, ForeignKey('users.vk_id'), nullable=False)
+    candidate_vk_id = Column(Integer, ForeignKey('users.vk_id'), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
-    # Связи
-    user = relationship("User", back_populates="favorites")
-    candidate = relationship("Candidate", back_populates="favorites")
+    user = relationship("User", foreign_keys=[user_vk_id], back_populates="favorites_sent")
+    candidate = relationship("User", foreign_keys=[candidate_vk_id], back_populates="favorites_received")
 
 
-# Модель таблицы blacklist
 class Blacklist(Base):
-    __tablename__ = "blacklist"
+    """Таблица черного списка"""
+    __tablename__ = 'blacklist'
 
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    candidate_id = Column(Integer, ForeignKey("candidates.id"), nullable=False)
-    added_at = Column(DateTime, default=datetime.utcnow)
+    id = Column(Integer, primary_key=True)
+    user_vk_id = Column(Integer, ForeignKey('users.vk_id'), nullable=False)
+    candidate_vk_id = Column(Integer, ForeignKey('users.vk_id'), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
-    # Связи
-    user = relationship("User", back_populates="blacklist")
-    candidate = relationship("Candidate", back_populates="blacklist")
+    user = relationship("User", foreign_keys=[user_vk_id], back_populates="blacklist_sent")
+    candidate = relationship("User", foreign_keys=[candidate_vk_id], back_populates="blacklist_received")
 
 
-# Функция для создания всех таблиц
+# Создаем все таблицы
+Base.metadata.create_all(engine)
+
+# Фабрика сессий
+Session = sessionmaker(bind=engine, expire_on_commit=False)
 def create_tables():
-    Base.metadata.create_all(bind=engine)
-    print("✅ Таблицы успешно созданы в базе данных vkindb")
-
-
-# Функция для получения сессии
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    """
+    Создание всех таблиц в базе данных.
+    Вызывается автоматически при импорте, но можно вызвать явно.
+    """
+    Base.metadata.create_all(engine)
+    print("✅ Таблицы проверены/созданы в базе данных")
